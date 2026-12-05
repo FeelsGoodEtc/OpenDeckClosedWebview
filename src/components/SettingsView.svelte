@@ -108,6 +108,13 @@
 			<Tooltip>{$t("settings.background.tooltip", { PRODUCT_NAME })}</Tooltip>
 		</div>
 
+		{#if $settings.background}
+			<div class="flex flex-row items-center m-2 space-x-2">
+				<label for="settings-free-memory-when-hidden" class="text-neutral-400">{$t("settings.free_memory_when_hidden")}</label>
+				<input type="checkbox" bind:checked={$settings.free_memory_when_hidden} id="settings-free-memory-when-hidden" />
+				<Tooltip>{$t("settings.free_memory_when_hidden.tooltip", { PRODUCT_NAME })}</Tooltip>
+			</div>
+		{/if}
 
 		<div class="flex flex-row items-center m-2 space-x-2">
 			<label for="settings-autolaunch" class="text-neutral-400">{$t("settings.autolaunch")}</label>
