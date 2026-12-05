@@ -58,6 +58,13 @@ fn hide_window(app: &AppHandle) -> Result<(), tauri::Error> {
 		// Destroying the window also ends its webview processes, which hold most of the application's memory.
 		// Devices keep working because key images are rendered in the backend. `destroy` is used instead of `close`
 		// because `close` would emit `CloseRequested` again.
+		// On macOS, become an accessory (menu bar) app first, so that the app is never a regular app with no windows,
+		// which utilities that quit such apps would act on.
+		#[cfg(target_os = "macos")]
+		{
+			use tauri::ActivationPolicy;
+			let _ = app.set_activation_policy(ActivationPolicy::Accessory);
+		}
 		window.destroy()?;
 	} else {
 		window.hide()?;
