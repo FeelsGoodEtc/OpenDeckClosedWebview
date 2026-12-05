@@ -14,29 +14,35 @@
 	export let selectedProfiles: { [id: string]: Profile } = {};
 
 	let registered: string[] = [];
+	// The backend selects each device's profile when the device is registered, so the window only needs to re-select
+	// profiles (which sends willAppear events to plugins again) when asked to, e.g. after a plugin is installed.
+	let reselect = false;
 	$: {
 		if (!value || !devices[value]) value = Object.keys(devices).sort()[0];
 		for (const [id, device] of Object.entries(devices)) {
 			if (!registered.includes(id)) {
+				const shouldReselect = reselect;
 				(async () => {
 					let profile: Profile = await invoke("get_selected_profile", { device: device.id });
 					selectedProfiles[id] = profile;
-					await invoke("set_selected_profile", { device: id, id: profile.id });
+					if (shouldReselect) await invoke("set_selected_profile", { device: id, id: profile.id });
 				})();
 				registered.push(id);
 			}
 		}
+		reselect = false;
 	}
 
 	export function reloadProfiles() {
+		reselect = true;
 		registered = [];
 	}
 
+	// The backend has already switched the profile (for per-application profiles or a plugin's switchProfile event).
 	listen("switch_profile", async ({ payload }: { payload: { device: string; profile: string } }) => {
-		if (payload.device == value) {
-			$profileManager?.setProfile(payload.profile);
+		if (payload.device == value && $profileManager) {
+			await $profileManager.showSelectedProfile();
 		} else {
-			await invoke("set_selected_profile", { device: payload.device, id: payload.profile });
 			selectedProfiles[payload.device] = await invoke("get_selected_profile", { device: payload.device });
 		}
 	});

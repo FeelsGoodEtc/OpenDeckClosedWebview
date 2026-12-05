@@ -8,6 +8,7 @@ mod encoder_layouts;
 mod events;
 mod plugins;
 mod power_events;
+mod renderer;
 mod shared;
 mod store;
 mod zip_extract;
@@ -39,13 +40,35 @@ fn show_window(app: &AppHandle) -> Result<(), tauri::Error> {
 		let _ = app.set_activation_policy(ActivationPolicy::Regular);
 	}
 
-	let window = app.get_webview_window("main").ok_or_else(|| tauri::Error::WebviewNotFound)?;
+	let window = match app.get_webview_window("main") {
+		Some(window) => window,
+		// The window was destroyed to free memory while hidden, so create it again from the configuration.
+		None => {
+			let config = app.config().app.windows.iter().find(|x| x.label == "main").ok_or(tauri::Error::WebviewNotFound)?;
+			tauri::WebviewWindowBuilder::from_config(app, config)?.build()?
+		}
+	};
 	window.show().and_then(|_| window.set_focus())
 }
 
 fn hide_window(app: &AppHandle) -> Result<(), tauri::Error> {
 	let window = app.get_webview_window("main").ok_or_else(|| tauri::Error::WebviewNotFound)?;
-	window.hide()?;
+	let settings = store::get_settings().value;
+	if settings.background && settings.free_memory_when_hidden {
+		// Destroying the window also ends its webview processes, which hold most of the application's memory.
+		// Devices keep working because key images are rendered in the backend. `destroy` is used instead of `close`
+		// because `close` would emit `CloseRequested` again.
+		// On macOS, become an accessory (menu bar) app first, so that the app is never a regular app with no windows,
+		// which utilities that quit such apps would act on.
+		#[cfg(target_os = "macos")]
+		{
+			use tauri::ActivationPolicy;
+			let _ = app.set_activation_policy(ActivationPolicy::Accessory);
+		}
+		window.destroy()?;
+	} else {
+		window.hide()?;
+	}
 
 	#[cfg(target_os = "macos")]
 	{
@@ -84,7 +107,6 @@ async fn main() {
 			frontend::instances::remove_instance,
 			frontend::instances::set_state,
 			frontend::instances::set_child_delay,
-			frontend::instances::update_image,
 			frontend::instances::trigger_virtual_press,
 			frontend::profiles::get_profiles,
 			frontend::profiles::get_selected_profile,
@@ -112,7 +134,9 @@ async fn main() {
 
 			#[cfg(windows)]
 			if !std::env::args().any(|v| v == "--hide") {
-				let _ = app.get_webview_window("main").unwrap().show();
+				if let Some(window) = app.get_webview_window("main") {
+					let _ = window.show();
+				}
 			}
 			#[cfg(not(windows))]
 			if std::env::args().any(|v| v == "--hide") {
@@ -132,7 +156,9 @@ async fn main() {
 			let cmp = (current_version.major, current_version.minor).cmp(&(settings_version.major, settings_version.minor));
 			match cmp {
 				Ordering::Less => {
-					app.get_webview_window("main").unwrap().close().unwrap();
+					if let Some(window) = app.get_webview_window("main") {
+						let _ = window.close();
+					}
 					app.dialog()
 						.message(format!(
 							"A newer version of {PRODUCT_NAME} created configuration files on this device. This version is v{}; please upgrade to v{} or newer.",
@@ -209,6 +235,7 @@ If you have already donated, thank you so much for your support!"#,
 				}
 			});
 
+			renderer::init_renderer();
 			plugins::initialise_plugins();
 			application_watcher::init_application_watcher();
 			device_sleep::init_device_sleep();
@@ -235,8 +262,8 @@ If you have already donated, thank you so much for your support!"#,
 						}
 
 						let app_handle = icon.app_handle();
-						let window = app_handle.get_webview_window("main").unwrap();
-						let _ = if window.is_visible().unwrap_or(false) { hide_window(app_handle) } else { show_window(app_handle) };
+						let visible = app_handle.get_webview_window("main").is_some_and(|window| window.is_visible().unwrap_or(false));
+						let _ = if visible { hide_window(app_handle) } else { show_window(app_handle) };
 					}
 				})
 				.on_menu_event(move |app, event| {
@@ -390,6 +417,12 @@ If you have already donated, thank you so much for your support!"#,
 	};
 
 	app.run(|app, event| {
+		// When the main window is destroyed to free memory, closing the last window must not exit the application.
+		if let tauri::RunEvent::ExitRequested { code: None, api, .. } = &event
+			&& store::get_settings().value.background
+		{
+			api.prevent_exit();
+		}
 		if let tauri::RunEvent::Exit = event {
 			futures::executor::block_on(async {
 				let device_ids = shared::DEVICES.iter().filter(|entry| !entry.id.starts_with("sd-")).map(|entry| entry.id.clone()).collect::<Vec<_>>();

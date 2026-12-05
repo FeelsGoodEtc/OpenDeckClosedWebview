@@ -32,8 +32,14 @@ pub async fn set_settings(_app: AppHandle, settings: crate::store::Settings) -> 
 	crate::device_sleep::update_sleep_when_computer_locked(settings.sleep_when_computer_locked).await?;
 
 	let mut store = crate::store::SETTINGS_MUT.lock().await;
+	let rotation_changed = store.value.rotation != settings.rotation;
 	store.value = settings;
 	store.save()?;
+	drop(store);
+
+	if rotation_changed {
+		crate::renderer::request_all_devices_render();
+	}
 	Ok(())
 }
 

@@ -3,7 +3,7 @@ use super::Error;
 use crate::shared::DEVICES;
 use crate::store::profiles::{PROFILE_STORES, acquire_locks_mut, get_device_profiles, save_profile_now};
 
-use tauri::{AppHandle, Emitter, Manager, command};
+use tauri::{AppHandle, command};
 
 #[command]
 pub fn get_profiles(device: &str) -> Result<Vec<String>, Error> {
@@ -79,7 +79,24 @@ pub async fn set_selected_profile(device: String, id: String) -> Result<(), Erro
 	store.save()?;
 
 	locks.device_stores.set_selected_profile(&device, id)?;
+	drop(locks);
 
+	crate::renderer::request_device_render(&device);
+
+	Ok(())
+}
+
+#[derive(Clone, serde::Serialize)]
+struct ProfileSwitchedEvent {
+	device: String,
+	profile: String,
+}
+
+/// Switch the selected profile of a device from the backend (e.g. per-application profiles or a plugin's `switchProfile`
+/// event), then tell the main window, if it exists, so that it can show the new profile.
+pub async fn switch_profile(device: String, profile: String) -> Result<(), anyhow::Error> {
+	set_selected_profile(device.clone(), profile.clone()).await.map_err(|error| anyhow::anyhow!(error.description))?;
+	super::emit_to_main("switch_profile", ProfileSwitchedEvent { device, profile });
 	Ok(())
 }
 
@@ -101,8 +118,8 @@ pub async fn rename_profile(device: String, old_id: String, new_id: String, reta
 	Ok(())
 }
 
-pub async fn rerender_images(app: &AppHandle) -> Result<(), anyhow::Error> {
-	let window = app.get_webview_window("main").unwrap();
-	window.emit("rerender_images", ())?;
+pub async fn rerender_images(_app: &AppHandle) -> Result<(), anyhow::Error> {
+	crate::renderer::request_all_devices_render();
+	super::emit_to_main("rerender_images", ());
 	Ok(())
 }

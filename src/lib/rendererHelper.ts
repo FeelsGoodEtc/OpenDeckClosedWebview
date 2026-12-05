@@ -1,9 +1,6 @@
 import type { ActionState } from "./ActionState.ts";
-import type { Context } from "./Context.ts";
 
 import { getWebserverUrl } from "./ports.ts";
-
-import { invoke } from "@tauri-apps/api/core";
 
 export function getImage(image: string | undefined, fallback: string | undefined): string {
 	if (!image) return fallback ? getImage(fallback, undefined) : "/alert.png";
@@ -39,15 +36,15 @@ export class CanvasLock {
 	}
 }
 
+// Draws a preview of an action state on a canvas in the UI.
+// Images on devices are rendered by the backend (`src-tauri/src/renderer.rs`), so keep the two in sync.
 export async function renderImage(
 	canvas: HTMLCanvasElement | null,
-	slotContext: Context | null,
 	state: ActionState,
 	fallback: string | undefined,
 	showOk: boolean,
 	showAlert: boolean,
 	processImage: boolean,
-	active: boolean,
 	pressed: boolean,
 	rotation?: number,
 ) {
@@ -177,8 +174,6 @@ export async function renderImage(
 	}
 
 	context.restore();
-
-	if (active && slotContext) setTimeout(async () => await invoke("update_image", { context: slotContext, image: canvas.toDataURL("image/jpeg") }), 10);
 }
 
 export async function resizeImage(source: string): Promise<string | undefined> {

@@ -55,7 +55,7 @@
 	$: invoke("set_state", { context: instance.context, index: state, state: instance.states[state] });
 
 	let canvas: HTMLCanvasElement;
-	$: renderImage(canvas, null, instance.states[state], instance.action.states[state]?.image ?? instance.action.icon, false, false, true, false, false, 0);
+	$: renderImage(canvas, instance.states[state], instance.action.states[state]?.image ?? instance.action.icon, false, false, true, false, 0);
 </script>
 
 <svelte:window

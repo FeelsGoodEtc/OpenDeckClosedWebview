@@ -117,6 +117,8 @@
 	"settings.autolaunch.tooltip.2": "If you used Flatpak to install {{PRODUCT_NAME}}, this option may not function as intended.",
 	"settings.background": "Run in background:",
 	"settings.background.tooltip": "If this option is enabled, {{PRODUCT_NAME}} will minimise to the tray and run in the background.",
+	"settings.free_memory_when_hidden": "Free memory when hidden:",
+	"settings.free_memory_when_hidden.tooltip": "If this option is enabled, the {{PRODUCT_NAME}} window is closed completely instead of hidden when it is minimised to the tray, which frees the memory it uses. Devices keep working. The window takes a little longer to open again.",
 	"settings.backup_config.button": "Back up config",
 	"settings.backup_config.prompt": "You will be prompted to select a location to save the backup to. The config directory will be compressed and saved there. This may take a while if you have many plugins or profiles.",
 	"settings.backup_config.success.prompt": "Successfully backed up the config directory.",
