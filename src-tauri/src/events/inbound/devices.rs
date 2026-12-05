@@ -38,6 +38,8 @@ pub async fn register_device(uuid: &str, mut event: PayloadEvent<crate::shared::
 		{
 			let _ = crate::events::outbound::will_appear::will_appear(instance).await;
 		}
+		drop(locks);
+		crate::renderer::request_device_render(&event.payload.id);
 
 		use tauri_plugin_aptabase::EventTracker;
 		let _ = crate::APP_HANDLE

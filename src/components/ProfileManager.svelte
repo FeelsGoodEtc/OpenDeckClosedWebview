@@ -57,6 +57,24 @@
 		$inspectedInstance = null;
 	}
 
+	// Show a profile that the backend has already selected, without selecting it again.
+	export async function showSelectedProfile() {
+		if (!device) return;
+		++switchSeq;
+		const selected: Profile = await invoke("get_selected_profile", { device: device.id });
+		profile = selected;
+		value = selected.id;
+		oldValue = value;
+
+		let folder = selected.id.includes("/") ? selected.id.split("/")[0] : "";
+		if (folders[folder]) {
+			if (!folders[folder].includes(selected.id)) folders[folder].push(selected.id);
+		} else folders[folder] = [selected.id];
+		folders = folders;
+
+		$inspectedInstance = null;
+	}
+
 	listen("rerender_images", async () => {
 		try {
 			profile = await invoke("get_selected_profile", { device: device.id });

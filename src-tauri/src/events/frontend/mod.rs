@@ -9,7 +9,7 @@ use crate::shared::{CATEGORIES, Category, DEVICES, DeviceInfo};
 use std::collections::HashMap;
 
 use font_loader::system_fonts;
-use tauri::{Emitter, Manager, command};
+use tauri::{Emitter, command};
 
 #[derive(Debug, serde_with::SerializeDisplay, serde::Deserialize)]
 pub struct Error {
@@ -58,9 +58,16 @@ pub async fn get_devices() -> dashmap::DashMap<String, DeviceInfo> {
 	DEVICES.clone()
 }
 
+/// Emit an event to the main window. Does nothing if the window does not exist, e.g. because it was closed to free memory.
+pub fn emit_to_main<S: serde::Serialize + Clone>(event: &str, payload: S) {
+	let Some(app) = crate::APP_HANDLE.get() else { return };
+	if let Err(error) = app.emit_to("main", event, payload) {
+		log::warn!("Failed to emit {event} to the main window: {error}");
+	}
+}
+
 pub async fn update_devices() {
-	let app = crate::APP_HANDLE.get().unwrap();
-	let _ = app.get_webview_window("main").unwrap().emit("devices", DEVICES.clone());
+	emit_to_main("devices", DEVICES.clone());
 }
 
 #[command]

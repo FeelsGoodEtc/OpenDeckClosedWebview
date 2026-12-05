@@ -8,6 +8,7 @@ mod encoder_layouts;
 mod events;
 mod plugins;
 mod power_events;
+mod renderer;
 mod shared;
 mod store;
 mod zip_extract;
@@ -84,7 +85,6 @@ async fn main() {
 			frontend::instances::remove_instance,
 			frontend::instances::set_state,
 			frontend::instances::set_child_delay,
-			frontend::instances::update_image,
 			frontend::instances::trigger_virtual_press,
 			frontend::profiles::get_profiles,
 			frontend::profiles::get_selected_profile,
@@ -209,6 +209,7 @@ If you have already donated, thank you so much for your support!"#,
 				}
 			});
 
+			renderer::init_renderer();
 			plugins::initialise_plugins();
 			application_watcher::init_application_watcher();
 			device_sleep::init_device_sleep();

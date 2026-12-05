@@ -13,29 +13,11 @@
 	import { PRODUCT_NAME } from "$lib/singletons";
 
 	import { invoke } from "@tauri-apps/api/core";
-	import { listen } from "@tauri-apps/api/event";
 	import { message } from "@tauri-apps/plugin-dialog";
 
 	let showPopup: boolean;
 	let buildInfo: string;
 	(async () => (buildInfo = await invoke("get_build_info")))();
-
-	listen("device_brightness", ({ payload }: { payload: { action: string; value: number } }) => {
-		if (!$settings) return;
-		let value = $settings.brightness;
-		switch (payload.action) {
-			case "increase":
-				value += payload.value;
-				break;
-			case "decrease":
-				value -= payload.value;
-				break;
-			default:
-				value = payload.value;
-				break;
-		}
-		$settings.brightness = Math.max(0, Math.min(100, value));
-	});
 
 	async function backupConfig() {
 		await message($t("settings.backup_config.prompt"), { title: $t("settings.backup_config.title"), buttons: { ok: $t("dialog.ok") } });
@@ -125,6 +107,7 @@
 			<input type="checkbox" bind:checked={$settings.background} id="settings-background" />
 			<Tooltip>{$t("settings.background.tooltip", { PRODUCT_NAME })}</Tooltip>
 		</div>
+
 
 		<div class="flex flex-row items-center m-2 space-x-2">
 			<label for="settings-autolaunch" class="text-neutral-400">{$t("settings.autolaunch")}</label>
